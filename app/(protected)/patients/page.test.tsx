@@ -150,7 +150,7 @@ describe('PatientsPage', () => {
         expect(within(header).getByRole('heading', { name: 'Patients' })).toBeInTheDocument();
         expect(within(header).getByText('Patients: 0')).toBeInTheDocument();
         const chips = within(listCard).getByTestId('patients-mobile-filters');
-        expect(within(chips).getByRole('button', { name: 'All categories' })).toHaveAttribute('aria-pressed', 'true');
+        expect(within(chips).getByRole('button', { name: 'All Categories' })).toHaveAttribute('aria-pressed', 'true');
         expect(within(chips).getByRole('button', { name: 'Archived' })).toBeInTheDocument();
         expect(screen.getByTestId('patients-mobile-add-button')).toHaveClass('fixed', 'rounded-full');
     });
