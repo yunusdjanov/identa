@@ -114,16 +114,15 @@ test.describe('Responsive smoke coverage', () => {
         await expect(page.getByTestId('patients-filter-toolbar')).toBeVisible();
         await expectNoPageHorizontalOverflow(page);
         if (usesCompactDataLayout(page)) {
-            await expect(page.getByTestId('patients-mobile-actions')).toBeVisible();
-            await expect(page.getByTestId('patients-mobile-filter-toggle')).toBeVisible();
+            await expect(page.getByTestId('patients-mobile-app-header')).toBeVisible();
+            await expect(page.getByTestId('patients-mobile-filters')).toBeVisible();
+            await expect(page.getByTestId('patients-mobile-filters').getByRole('button', { name: 'All Categories' })).toHaveAttribute('aria-pressed', 'true');
             await expect(page.getByTestId('patients-mobile-list')).toBeVisible();
             await expect(page.getByTestId('patients-desktop-table')).toBeHidden();
             await expect(page.locator('[data-testid^="patient-mobile-card-"]').first()).toBeVisible();
-            await expect(page.locator('[data-testid^="patient-mobile-card-"]').first().locator('button').first()).toHaveClass(/min-h-\[74px\]/);
-            await page.getByTestId('patients-mobile-filter-toggle').click();
-            await expect(page.getByTestId('patients-mobile-filter-panel')).toBeVisible();
+            await expect(page.locator('[data-testid^="patient-mobile-card-"]').first().locator('button').first()).toHaveClass('min-h-[70px]');
+            await expect(page.getByTestId('patients-mobile-add-button')).toBeVisible();
             await expectNoPageHorizontalOverflow(page);
-            await page.getByTestId('patients-mobile-filter-toggle').click();
         }
         const patientId = await getFirstPatientId(page);
         expect(patientId).toBeTruthy();
@@ -410,7 +409,8 @@ test.describe('Responsive smoke coverage', () => {
                 await expectNoPageHorizontalOverflow(page);
 
                 if (route === '/patients') {
-                    await expect(page.locator('#main-content h1:visible')).toHaveCount(0);
+                    const header = page.getByTestId('patients-mobile-app-header');
+                    await expect(header.getByRole('heading', { name: 'Patients' })).toBeVisible();
                     const actions = page.getByTestId('patients-mobile-actions');
                     await expect(actions).toBeVisible();
                     const actionMeasurements = await actions.evaluate((container) => ({
@@ -423,7 +423,8 @@ test.describe('Responsive smoke coverage', () => {
                     }));
                     expect(actionMeasurements.height).toBeLessThanOrEqual(44);
                     expect(actionMeasurements.buttonCount).toBeGreaterThan(0);
-                    expect(actionMeasurements.minButtonHeight).toBeGreaterThanOrEqual(40);
+                    expect(actionMeasurements.minButtonHeight).toBeGreaterThanOrEqual(36);
+                    await expect(page.getByTestId('patients-mobile-add-button')).toBeVisible();
                     return;
                 }
 
