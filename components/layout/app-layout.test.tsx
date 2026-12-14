@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminHeader } from '@/components/admin/admin-header';
 import { AppLayout } from '@/components/layout/app-layout';
 
+const pathnameState = vi.hoisted(() => ({ current: '/payments' }));
+
 const queryState = vi.hoisted(() => ({
     current: {
         data: undefined as undefined | {
@@ -28,7 +30,7 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-    usePathname: () => '/payments',
+    usePathname: () => pathnameState.current,
     useRouter: () => ({
         replace: vi.fn(),
     }),
@@ -93,6 +95,7 @@ vi.mock('sonner', () => ({
 
 describe('AppLayout skeleton header', () => {
     beforeEach(() => {
+        pathnameState.current = '/payments';
         queryState.current = {
             data: undefined,
             isLoading: true,
@@ -132,6 +135,19 @@ describe('AppLayout skeleton header', () => {
         expect(container.querySelector('[data-app-header] > div')).toHaveClass('max-w-[1600px]');
         expect(container.querySelector('main')).toHaveClass('max-w-[1600px]');
         expect(container.querySelector('[data-app-header-spacer]')).toHaveClass('h-[6.5rem]', 'md:h-16');
+    });
+
+    it('lets the patient detail use its own top bar on compact screens', () => {
+        pathnameState.current = '/patients/patient-1';
+        const { container } = render(
+            <AppLayout>
+                <div>Patient detail</div>
+            </AppLayout>
+        );
+
+        expect(container.querySelector('[data-app-header]')).toHaveClass('hidden', 'lg:block');
+        expect(container.querySelector('[data-app-header-spacer]')).toHaveClass('h-0', 'md:h-0', 'lg:h-16');
+        expect(container.querySelector('main')).toHaveClass('px-0', 'py-0', 'lg:py-8');
     });
 
     it('keeps the admin header fixed above page-level select popovers', () => {

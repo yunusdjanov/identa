@@ -392,7 +392,7 @@ export function PatientDetailHeader({
                     >
                         <ArrowLeft className="h-4 w-4" />
                     </Button>
-                    <p className="min-w-0 flex-1 truncate text-center text-sm font-bold text-slate-900">
+                    <p className="min-w-0 flex-1 truncate text-center text-[13px] font-bold text-[#0F2E4C]">
                         {patient.full_name}
                     </p>
                     {canManagePatients ? (
@@ -513,10 +513,10 @@ export function PatientDetailHeader({
                             ) : null}
                         </div>
                     )}
-                    <div className="mt-3 min-w-0 w-full flex-1 lg:mt-0 lg:w-auto">
+                    <div className="mt-2.5 min-w-0 w-full flex-1 lg:mt-0 lg:w-auto">
                         <h1
                             data-testid="patient-detail-header-name"
-                            className="max-w-full text-lg font-bold leading-tight tracking-[-0.02em] text-slate-950 lg:text-left"
+                            className="max-w-full text-[22px] font-bold leading-7 tracking-[-0.02em] text-[#0F2E4C] lg:text-left lg:text-lg lg:leading-tight lg:text-slate-950"
                             title={patient.full_name}
                         >
                             <span className="block truncate">
@@ -563,18 +563,18 @@ export function PatientDetailHeader({
                                 data-testid="patient-detail-mobile-vitals"
                                 className="mt-3 flex min-w-0 flex-wrap items-center justify-center gap-1.5 lg:hidden"
                             >
-                                <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 text-[11px] font-semibold text-slate-600">
+                                <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-white/70 px-2.5 text-[11px] font-semibold text-slate-600">
                                     <Calendar className="h-3.5 w-3.5" />
                                     {t('patientDetail.visitsCount', { count: visitCount })}
                                 </span>
                                 {patient.last_visit_at ? (
-                                    <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 text-[11px] font-semibold text-slate-600">
+                                    <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-white/70 px-2.5 text-[11px] font-semibold text-slate-600">
                                         <Clock3 className="h-3.5 w-3.5" />
                                         {formatDate(patient.last_visit_at)}
                                     </span>
                                 ) : null}
                                 {patientAge !== null ? (
-                                    <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 text-[11px] font-semibold text-slate-600">
+                                    <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-white/70 px-2.5 text-[11px] font-semibold text-slate-600">
                                         <Cake className="h-3.5 w-3.5" />
                                         {t('patientDetail.ageYears', { count: patientAge })}
                                     </span>

@@ -138,6 +138,7 @@ test.describe('Responsive smoke coverage', () => {
         const generalPhotoTrack = page.getByTestId('patient-detail-oral-photo-grid');
         await expect(generalPhotoTrack).toBeVisible();
         if (usesCompactDataLayout(page)) {
+            await expect(page.locator('[data-app-header]')).toBeHidden();
             await expect(patientMobileTopbar).toBeVisible();
             await expect(patientMobileVitals).toBeVisible();
             await expect(patientHeaderActions).toBeVisible();
@@ -148,6 +149,7 @@ test.describe('Responsive smoke coverage', () => {
             await expect(firstPhotoTile).toBeVisible();
             expect(await firstPhotoTile.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(88);
         } else {
+            await expect(page.locator('[data-app-header]')).toBeVisible();
             await expect(patientMobileTopbar).toBeHidden();
             await expect(patientMobileVitals).toBeHidden();
             await expect(generalPhotoTrack).toHaveCSS('display', 'grid');

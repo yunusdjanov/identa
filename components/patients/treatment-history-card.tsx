@@ -66,9 +66,10 @@ const MEDIA_READINESS_TIMEOUT_MS = 8000;
 const HISTORY_TIMELINE_IMAGE_LIMIT = 4;
 const HISTORY_PAGE_SIZE = 10;
 const HISTORY_SORT = '-treatment_date,-created_at';
-const HISTORY_TIMELINE_IMAGE_TILE_CLASS = 'h-28 w-full min-w-0 sm:h-36 lg:h-40';
-const HISTORY_TIMELINE_ADD_TILE_CLASS = 'h-28 w-full min-w-0 sm:h-36 lg:h-40';
-const HISTORY_TIMELINE_EMPTY_ADD_TILE_CLASS = 'h-20 w-full min-w-0';
+const HISTORY_TIMELINE_IMAGE_TILE_CLASS = 'h-24 w-32 shrink-0 snap-start sm:h-32 sm:w-40 lg:h-40 lg:w-full lg:min-w-0';
+const HISTORY_TIMELINE_ADD_TILE_CLASS = 'h-24 w-32 shrink-0 snap-start sm:h-32 sm:w-40 lg:h-40 lg:w-full lg:min-w-0';
+const HISTORY_TIMELINE_EMPTY_ADD_TILE_CLASS = 'h-20 w-32 shrink-0 snap-start lg:w-full lg:min-w-0';
+const HISTORY_TIMELINE_STRIP_CLASS = 'flex w-full min-w-0 touch-pan-x snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 no-scrollbar lg:grid lg:overflow-visible lg:[grid-template-columns:var(--history-image-columns)]';
 const HISTORY_TIMELINE_IMAGE_COLUMN_WIDTH = '18.75rem';
 const HISTORY_TIMELINE_IMAGE_COLUMN_MIN_WIDTH = '10rem';
 const HISTORY_TIMELINE_ADD_COLUMN_WIDTH = '3.25rem';
@@ -675,7 +676,8 @@ function HistoryImageStrip({
     if (imageCount === 0) {
         return canAddImages ? (
             <div
-                className="grid min-w-0 grid-cols-1 gap-2 pb-1 lg:[grid-template-columns:var(--history-image-columns)]"
+                data-testid="patient-history-image-strip"
+                className={HISTORY_TIMELINE_STRIP_CLASS}
                 style={getHistoryImageGridStyle(getHistoryImageGridTemplateColumns(0, true))}
             >
                 <HistoryAddImageButton label={addImageLabel} onClick={onAddImage} compact />
@@ -688,7 +690,8 @@ function HistoryImageStrip({
     if (visibleImages.length === 0) {
         return canAddImages ? (
             <div
-                className="grid min-w-0 grid-cols-2 gap-2 pb-1 md:grid-cols-3 lg:[grid-template-columns:var(--history-image-columns)]"
+                data-testid="patient-history-image-strip"
+                className={HISTORY_TIMELINE_STRIP_CLASS}
                 style={getHistoryImageGridStyle(getHistoryImageGridTemplateColumns(1, true))}
             >
                 <HistoryImageStatus label={processingLabel} />
@@ -702,7 +705,8 @@ function HistoryImageStrip({
     return (
         <div className="relative min-w-0">
             <div
-                className="grid min-w-0 grid-cols-2 gap-2 pb-1 md:grid-cols-3 lg:[grid-template-columns:var(--history-image-columns)]"
+                data-testid="patient-history-image-strip"
+                className={HISTORY_TIMELINE_STRIP_CLASS}
                 style={getHistoryImageGridStyle(gridTemplateColumns)}
             >
                 {visibleImages.map((image, index) => (

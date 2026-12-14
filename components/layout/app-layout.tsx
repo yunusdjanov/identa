@@ -86,6 +86,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
 function AppLayoutBody({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
+    const isPatientDetailRoute = /^\/patients\/[^/]+\/?$/.test(pathname);
     const router = useRouter();
     const queryClient = useQueryClient();
     const { dentistName, logout } = useAuthStore();
@@ -273,7 +274,10 @@ function AppLayoutBody({ children }: { children: React.ReactNode }) {
             {/* Header */}
             <header
                 data-app-header
-                className="fixed inset-x-0 top-0 z-50 border-b border-teal-100/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(248,251,255,0.94)_100%)] shadow-sm shadow-slate-200/40 backdrop-blur-xl"
+                className={cn(
+                    'fixed inset-x-0 top-0 z-50 border-b border-teal-100/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(248,251,255,0.94)_100%)] shadow-sm shadow-slate-200/40 backdrop-blur-xl',
+                    isPatientDetailRoute && 'hidden lg:block'
+                )}
             >
                 <div className="mx-auto max-w-[1600px] px-3 sm:px-6 lg:px-8">
                     <div className="flex h-12 items-center justify-between gap-3 sm:h-16 sm:gap-4">
@@ -409,7 +413,7 @@ function AppLayoutBody({ children }: { children: React.ReactNode }) {
                     </div>
                 )}
             </header>
-            <div data-app-header-spacer aria-hidden="true" className="h-[6.5rem] md:h-16" />
+            <div data-app-header-spacer aria-hidden="true" className={cn('h-[6.5rem] md:h-16', isPatientDetailRoute && 'h-0 md:h-0 lg:h-16')} />
 
             <EmailVerificationBanner />
 
@@ -420,7 +424,14 @@ function AppLayoutBody({ children }: { children: React.ReactNode }) {
             />
 
             {/* Main Content */}
-            <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1600px] px-3 py-4 sm:px-6 sm:py-8 lg:px-8">
+            <main
+                id="main-content"
+                tabIndex={-1}
+                className={cn(
+                    'mx-auto max-w-[1600px] lg:px-8',
+                    isPatientDetailRoute ? 'px-0 py-0 lg:py-8' : 'px-3 py-4 sm:px-6 sm:py-8'
+                )}
+            >
                 {isForcedResetRedirectPending ? null : isEmailVerificationRequired ? (
                     <AccessDeniedState
                         eyebrow={t('verifyEmail.gate.eyebrow')}

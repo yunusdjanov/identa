@@ -561,7 +561,7 @@ export default function PatientDetailPage({
     };
 
     return (
-        <div data-testid="patient-detail-page-layout" className="space-y-3 lg:space-y-2.5">
+        <div data-testid="patient-detail-page-layout" className="min-h-[100dvh] space-y-3 bg-[linear-gradient(180deg,#E7F0FC_0%,#F4F8FC_26rem,#FFFFFF_42rem)] px-3 pb-8 pt-1 lg:min-h-0 lg:space-y-2.5 lg:bg-transparent lg:p-0">
             <PatientDetailHeader
                 patient={patient}
                 currentUser={currentUser}

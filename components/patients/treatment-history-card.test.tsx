@@ -249,12 +249,13 @@ describe('TreatmentHistoryCard image controls', () => {
         expect(within(timelineArticle).getByText('2026')).toHaveClass('text-[11px]', 'text-slate-400');
         expect(screen.getByText('Clinical description shown under the title')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Image 1' })).toBeInTheDocument();
+        expect(screen.getByTestId('patient-history-image-strip')).toHaveClass('flex', 'overflow-x-auto', 'lg:grid');
         expect(screen.getByRole('button', { name: 'Image 2' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Upload' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Image 1' })).toHaveClass('h-28', 'w-full', 'min-w-0', 'sm:h-36', 'lg:h-40');
+        expect(screen.getByRole('button', { name: 'Image 1' })).toHaveClass('h-24', 'w-32', 'shrink-0', 'snap-start', 'sm:h-32', 'sm:w-40', 'lg:h-40', 'lg:w-full');
         expect(screen.getByRole('button', { name: 'Image 1' }).parentElement?.style.getPropertyValue('--history-image-columns'))
             .toBe('repeat(2, minmax(10rem, 18.75rem)) 3.25rem');
-        expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('h-28', 'w-full', 'min-w-0', 'sm:h-36', 'lg:h-40');
+        expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('h-24', 'w-32', 'shrink-0', 'snap-start', 'sm:h-32', 'sm:w-40', 'lg:h-40', 'lg:w-full');
         expect(screen.queryByText(/^Teeth:/i)).not.toBeInTheDocument();
         expect(screen.getAllByText('Remaining')).toHaveLength(1);
     });
@@ -291,7 +292,7 @@ describe('TreatmentHistoryCard image controls', () => {
 
         expect(await screen.findByRole('heading', { name: 'No images' })).toBeInTheDocument();
         const uploadButton = screen.getByRole('button', { name: 'Upload' });
-        expect(uploadButton).toHaveClass('h-20', 'w-full', 'min-w-0');
+        expect(uploadButton).toHaveClass('h-20', 'w-32', 'shrink-0', 'snap-start');
         expect(uploadButton).not.toHaveClass('h-36', 'lg:h-40');
         expect(uploadButton.parentElement?.style.getPropertyValue('--history-image-columns')).toBe('3.25rem');
     });
@@ -586,14 +587,13 @@ describe('TreatmentHistoryCard image controls', () => {
         renderCard();
 
         expect(await screen.findByRole('heading', { name: 'Many images' })).toBeInTheDocument();
-        expect(document.querySelector('.snap-x')).not.toBeInTheDocument();
-        expect(document.querySelector('.overflow-x-auto')).not.toBeInTheDocument();
-        expect(document.querySelector('.bg-gradient-to-l')).not.toBeInTheDocument();
+        expect(screen.getByTestId('patient-history-image-strip'))
+            .toHaveClass('flex', 'overflow-x-auto', 'snap-x', 'snap-mandatory', 'lg:grid', 'lg:overflow-visible');
         expect(screen.getByRole('button', { name: 'Image 4' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Image 5' })).not.toBeInTheDocument();
         expect(screen.getByText('+4')).toBeInTheDocument();
         expect(screen.getByTestId('history-image-hidden-count')).toHaveTextContent('+4');
-        expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('h-28', 'w-full', 'min-w-0', 'sm:h-36', 'lg:h-40');
+        expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('h-24', 'w-32', 'shrink-0', 'snap-start', 'sm:h-32', 'sm:w-40', 'lg:h-40', 'lg:w-full');
         expect(screen.getByRole('button', { name: 'Image 1' }).parentElement?.style.getPropertyValue('--history-image-columns'))
             .toBe('repeat(4, minmax(10rem, 18.75rem)) 3.25rem');
     });
