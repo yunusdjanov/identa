@@ -140,20 +140,19 @@ describe('PatientsPage', () => {
             .not.toBeInTheDocument();
     });
 
-    it('renders a compact web command card on mobile breakpoints', async () => {
+    it('renders the mobile app style header, chips, and add action', async () => {
         vi.mocked(listPatients).mockResolvedValue(buildPatientsResponse([]));
 
         renderPage();
 
         const listCard = await screen.findByTestId('patients-list-card');
-        expect(listCard).toHaveClass('rounded-2xl', 'overflow-visible', 'gap-0', 'py-0');
-        expect(screen.queryByTestId('patients-mobile-app-header')).not.toBeInTheDocument();
-        expect(within(listCard).getByTestId('patients-mobile-filter-toggle')).toHaveAttribute('aria-expanded', 'false');
-        const actions = within(listCard).getByTestId('patients-mobile-actions');
-        expect(actions).toHaveClass('flex', 'gap-2', 'lg:hidden');
-        expect(within(actions).getByRole('button', { name: 'Add Patient' })).toHaveClass('flex-1', 'rounded-xl');
-        expect(screen.getAllByRole('button', { name: 'Add Patient' })
-            .every((button) => !button.classList.contains('fixed'))).toBe(true);
+        const header = within(listCard).getByTestId('patients-mobile-app-header');
+        expect(within(header).getByRole('heading', { name: 'Patients' })).toBeInTheDocument();
+        expect(within(header).getByText('Patients: 0')).toBeInTheDocument();
+        const chips = within(listCard).getByTestId('patients-mobile-filters');
+        expect(within(chips).getByRole('button', { name: 'All categories' })).toHaveAttribute('aria-pressed', 'true');
+        expect(within(chips).getByRole('button', { name: 'Archived' })).toBeInTheDocument();
+        expect(screen.getByTestId('patients-mobile-add-button')).toHaveClass('fixed', 'rounded-full');
     });
 
     it('restores the previous page and focused patient after returning from details', async () => {
@@ -402,17 +401,17 @@ describe('PatientsPage', () => {
         const mobileList = within(listCard).getByTestId('patients-mobile-list');
         const mobileCard = within(mobileList).getByTestId('patient-mobile-card-patient-list-card');
 
-        expect(within(listCard).getByText('Patients: 1')).toBeInTheDocument();
-        expect(mobileList).toHaveClass('grid', 'grid-cols-1', 'sm:grid-cols-2', 'lg:hidden');
-        expect(mobileCard).toHaveClass('min-w-0', 'rounded-2xl', 'bg-white');
+        expect(within(listCard).getByTestId('patients-mobile-app-header')).toHaveTextContent('Patients: 1');
+        expect(mobileList).toHaveClass('bg-white', 'lg:hidden');
+        expect(mobileCard).toHaveClass('min-w-0', 'bg-white');
         expect(within(mobileCard).getByRole('button', { name: 'Open details for List Card Patient' }))
-            .toHaveClass('min-h-[74px]', 'w-full', 'gap-2.5', 'rounded-xl');
+            .toHaveClass('min-h-[70px]', 'w-full', 'gap-3');
         expect(within(toolbar).getByLabelText('Search patients by name, phone, or patient ID')).toBeInTheDocument();
         expect(within(toolbar).getByRole('combobox', { name: 'Filter patients by category' })).toBeInTheDocument();
         expect(within(toolbar).getByRole('combobox', { name: 'Filter patients by visit gap' })).toBeInTheDocument();
     });
 
-    it('renders web-native mobile cards and exposes filters on demand', async () => {
+    it('groups mobile rows by letter and filters with category chips', async () => {
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
         vi.mocked(listPatientCategories).mockResolvedValue([
@@ -453,21 +452,16 @@ describe('PatientsPage', () => {
         renderPage();
         const user = userEvent.setup();
         const mobileList = await screen.findByTestId('patients-mobile-list');
-        expect(mobileList.children).toHaveLength(2);
+        expect(within(mobileList).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['A', 'Z']);
         const alisaRow = within(mobileList).getByTestId('patient-mobile-card-patient-alisa');
         expect(within(alisaRow).getByText('+10000000021 · 26 years')).toBeInTheDocument();
         const lastVisit = within(alisaRow).getByTestId('patient-mobile-last-visit-patient-alisa');
         expect(within(lastVisit).getByText('yesterday')).toBeInTheDocument();
-        expect(lastVisit.querySelector('svg')).toHaveClass('h-3', 'w-3');
-        expect(within(alisaRow).queryByText('VIP')).not.toBeInTheDocument();
+        expect(within(alisaRow).getByText('VIP')).toBeInTheDocument();
 
-        await user.click(screen.getByTestId('patients-mobile-filter-toggle'));
-        const filterPanel = screen.getByTestId('patients-mobile-filter-panel');
-        expect(filterPanel).toHaveClass('space-y-2', 'lg:hidden');
-        expect(filterPanel.firstElementChild).toHaveClass('grid-cols-1', 'min-[420px]:grid-cols-2');
-        expect(filterPanel.lastElementChild).toHaveClass('grid-cols-2', 'border-t');
-        await user.click(within(filterPanel).getByRole('combobox', { name: 'Filter patients by category' }));
-        await user.click(await screen.findByRole('option', { name: 'VIP' }));
+        const filters = screen.getByTestId('patients-mobile-filters');
+        await user.click(within(filters).getByRole('button', { name: 'VIP' }));
+        expect(within(filters).getByRole('button', { name: 'VIP' })).toHaveAttribute('aria-pressed', 'true');
         await waitFor(() => {
             expect(listPatients).toHaveBeenLastCalledWith(expect.objectContaining({
                 sort: '-updated_at',

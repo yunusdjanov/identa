@@ -38,7 +38,7 @@ import {
 import { getApiErrorMessage } from '@/lib/api/client';
 import type { ApiPatient, ApiRecentPatient, ApiRecordActor } from '@/lib/api/types';
 import { cn, extractPrimaryPhone, formatDate, toLocalDateKey, truncateForUi } from '@/lib/utils';
-import { Plus, Search, Phone, Users, CalendarPlus, ArrowRight, Tags, FilterX, Download, Maximize2, X, ChevronRight, SlidersHorizontal, Clock3 } from 'lucide-react';
+import { Plus, Search, Phone, Users, CalendarPlus, ArrowRight, Tags, FilterX, Download, Maximize2, X, ChevronRight } from 'lucide-react';
 import { buildPdfFilename, exportRowsToPdf } from '@/lib/export/pdf';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useI18n } from '@/components/providers/i18n-provider';
@@ -143,24 +143,55 @@ function getPatientInitials(fullName: string): string {
 }
 
 const MOBILE_AVATAR_COLORS = [
-    'bg-teal-100 text-teal-800',
-    'bg-sky-100 text-sky-800',
-    'bg-violet-100 text-violet-800',
-    'bg-amber-100 text-amber-800',
-    'bg-rose-100 text-rose-800',
+    { backgroundColor: '#E6FAF7', color: '#0E7490' },
+    { backgroundColor: '#DBEAFE', color: '#1D4ED8' },
+    { backgroundColor: '#FCE7F3', color: '#BE185D' },
+    { backgroundColor: '#FEF3C7', color: '#92400E' },
+    { backgroundColor: '#E8F8EE', color: '#15803D' },
+    { backgroundColor: '#EDE9FE', color: '#6D28D9' },
+    { backgroundColor: '#FFEDD5', color: '#C2410C' },
+    { backgroundColor: '#F0F9FF', color: '#0369A1' },
 ] as const;
 
 function getMobilePatientInitials(fullName: string): string {
     const parts = fullName.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return '?';
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-
-    return `${parts[0][0] ?? ''}${parts.at(-1)?.[0] ?? ''}`.toUpperCase();
+    return `${parts[0][0] ?? ''}${parts.length > 1 ? parts.at(-1)?.[0] ?? '' : ''}`.toUpperCase();
 }
 
-function getMobileAvatarColor(patientId: string): string {
-    const hash = Array.from(patientId).reduce((total, character) => total + character.charCodeAt(0), 0);
-    return MOBILE_AVATAR_COLORS[hash % MOBILE_AVATAR_COLORS.length];
+function getMobileAvatarColor(fullName: string) {
+    let hash = 0;
+    for (const character of fullName) {
+        hash = (hash << 5) - hash + character.charCodeAt(0);
+        hash |= 0;
+    }
+    return MOBILE_AVATAR_COLORS[Math.abs(hash) % MOBILE_AVATAR_COLORS.length];
+}
+
+const CYRILLIC_TO_LATIN_INITIAL: Record<string, string> = {
+    А: 'A', Б: 'B', В: 'V', Г: 'G', Д: 'D', Е: 'E', Ё: 'Y', Ж: 'J', З: 'Z',
+    И: 'I', Й: 'Y', К: 'K', Л: 'L', М: 'M', Н: 'N', О: 'O', П: 'P', Р: 'R',
+    С: 'S', Т: 'T', У: 'U', Ф: 'F', Х: 'X', Ц: 'C', Ч: 'C', Ш: 'S', Щ: 'S',
+    Ы: 'I', Э: 'E', Ю: 'Y', Я: 'Y', Ў: 'O', Қ: 'Q', Ғ: 'G', Ҳ: 'H',
+};
+
+function getPatientSectionLetter(fullName: string): string {
+    const first = fullName.trim().charAt(0).toUpperCase();
+    return CYRILLIC_TO_LATIN_INITIAL[first] ?? (/[A-Z]/.test(first) ? first : '#');
+}
+
+function groupMobilePatients(rows: PatientRow[]): Array<{ letter: string; rows: PatientRow[] }> {
+    const groups = new Map<string, PatientRow[]>();
+    for (const row of rows) {
+        const letter = getPatientSectionLetter(row.fullName);
+        groups.set(letter, [...(groups.get(letter) ?? []), row]);
+    }
+    return [...groups.entries()]
+        .sort(([a], [b]) => a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b, 'en'))
+        .map(([letter, patients]) => ({
+            letter,
+            rows: patients.sort((a, b) => a.fullName.localeCompare(b.fullName, 'en')),
+        }));
 }
 
 function getPatientAge(dateOfBirth?: string): number | null {
@@ -229,7 +260,6 @@ export default function PatientsPage() {
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
     const [isRecentMenuOpen, setIsRecentMenuOpen] = useState(false);
-    const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
     const [optimisticRecentPatients, setOptimisticRecentPatients] = useState<ApiRecentPatient[] | null>(null);
     const [photoPreview, setPhotoPreview] = useState<{
         src: string;
@@ -325,6 +355,7 @@ export default function PatientsPage() {
         () => (patientsQuery.data?.data ?? []).map((patient) => mapPatientRow(patient)),
         [patientsQuery.data]
     );
+    const mobilePatientGroups = useMemo(() => groupMobilePatients(patientRows), [patientRows]);
     const pagination = patientsQuery.data?.meta?.pagination;
     const totalPatients = pagination?.total ?? patientRows.length;
     const totalPages = pagination?.total_pages ?? 1;
@@ -336,9 +367,6 @@ export default function PatientsPage() {
         || inactiveFilter !== 'none'
         || selectedCategoryId !== 'all'
         || showArchivedOnly;
-    const activeMobileFilterCount = Number(inactiveFilter !== 'none')
-        + Number(selectedCategoryId !== 'all')
-        + Number(showArchivedOnly);
     const restoreMutation = useMutation({
         mutationFn: (patientId: string) => restorePatient(patientId),
         onSuccess: () => {
@@ -513,10 +541,31 @@ export default function PatientsPage() {
         setShowArchivedOnly(false);
         setCurrentPage(1);
     };
+    const mobileFilters = [
+        { id: 'all', label: t('patients.allCategories') },
+        { id: 'archived', label: t('patients.archived') },
+        { id: 'inactive', label: t('patients.noVisit6m') },
+        { id: 'inactive_1y', label: t('patients.noVisit1y') },
+        ...(categoriesQuery.data ?? []).map((category) => ({
+            id: category.id,
+            label: category.name,
+            color: category.color,
+        })),
+    ];
+    const activeMobileFilterId = showArchivedOnly
+        ? 'archived'
+        : inactiveFilter === '6m' ? 'inactive'
+            : inactiveFilter === '1y' ? 'inactive_1y' : selectedCategoryId;
+    const selectMobileFilter = (id: string) => {
+        setSelectedCategoryId(id === 'all' || id === 'archived' || id === 'inactive' || id === 'inactive_1y' ? 'all' : id);
+        setShowArchivedOnly(id === 'archived');
+        setInactiveFilter(id === 'inactive' ? '6m' : id === 'inactive_1y' ? '1y' : 'none');
+        setCurrentPage(1);
+    };
     const patientsFilterToolbar = (
         <div
             data-testid="patients-filter-toolbar"
-            className="min-w-0 max-w-full overflow-hidden bg-white lg:overflow-visible lg:rounded-2xl lg:border lg:border-teal-100/80 lg:p-4 lg:shadow-sm lg:shadow-teal-100/40"
+            className="min-w-0 max-w-full overflow-visible bg-transparent lg:rounded-2xl lg:border lg:border-teal-100/80 lg:p-4 lg:shadow-sm lg:shadow-teal-100/40"
         >
             <div className="flex min-w-0 max-w-full flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
                 <div
@@ -557,7 +606,7 @@ export default function PatientsPage() {
                         }}
                         aria-controls={shouldShowRecentMenu ? recentMenuId : undefined}
                         aria-expanded={shouldShowRecentMenu}
-                        className="h-11 rounded-xl border-slate-200 bg-white pl-10 pr-12 text-sm shadow-xs lg:h-9 lg:pr-3"
+                        className="h-11 rounded-xl border-transparent bg-[#F4F4F7] pl-10 pr-3 text-base shadow-none focus-visible:border-teal-500 focus-visible:bg-white lg:h-9 lg:border-slate-200 lg:bg-white lg:text-sm lg:shadow-xs"
                     />
                     {shouldShowRecentMenu ? (
                         <div
@@ -610,100 +659,36 @@ export default function PatientsPage() {
                             </ul>
                         </div>
                     ) : null}
-                    <button
-                        type="button"
-                        data-testid="patients-mobile-filter-toggle"
-                        className={cn(
-                            'absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg transition-colors lg:hidden',
-                            isMobileFiltersOpen || activeMobileFilterCount > 0
-                                ? 'bg-teal-50 text-teal-700'
-                                : 'text-slate-500 hover:bg-slate-100'
-                        )}
-                        aria-label={t('patients.visitFilterLabel')}
-                        aria-expanded={isMobileFiltersOpen}
-                        onClick={() => setIsMobileFiltersOpen((open) => !open)}
-                    >
-                        <SlidersHorizontal className="h-4 w-4" />
-                        {activeMobileFilterCount > 0 ? (
-                            <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-600 px-1 text-[9px] font-bold leading-none text-white">
-                                {activeMobileFilterCount}
-                            </span>
-                        ) : null}
-                    </button>
                 </div>
-                {isMobileFiltersOpen ? (
-                    <div
-                        data-testid="patients-mobile-filter-panel"
-                        className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2 lg:hidden"
-                    >
-                        <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-                            <Select
-                                value={selectedCategoryId}
-                                onValueChange={(value) => {
-                                    setSelectedCategoryId(value);
-                                    setShowArchivedOnly(false);
-                                    setCurrentPage(1);
-                                }}
-                            >
-                                <SelectTrigger className="h-9 w-full min-w-0 rounded-lg bg-white text-xs" aria-label={t('patients.filterByCategoryAria')}>
-                                    <SelectValue placeholder={t('patients.allCategories')} />
-                                </SelectTrigger>
-                                <SelectContent position="popper" align="start" className="w-[var(--radix-select-trigger-width)]">
-                                    <SelectItem value="all">{t('patients.allCategories')}</SelectItem>
-                                    {(categoriesQuery.data ?? []).map((category) => (
-                                        <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Select
-                                value={inactiveFilter}
-                                disabled={showArchivedOnly}
-                                onValueChange={(value: 'none' | '6m' | '1y') => {
-                                    setInactiveFilter(value);
-                                    setShowArchivedOnly(false);
-                                    setCurrentPage(1);
-                                }}
-                            >
-                                <SelectTrigger className="h-9 w-full min-w-0 rounded-lg bg-white text-xs" aria-label={t('patients.filterByVisitActivityAria')}>
-                                    <SelectValue placeholder={t('patients.visitFilterLabel')} />
-                                </SelectTrigger>
-                                <SelectContent position="popper" align="start" className="w-[var(--radix-select-trigger-width)]">
-                                    <SelectItem value="none">{t('patients.visitFilterAll')}</SelectItem>
-                                    <SelectItem value="6m">{t('patients.noVisit6m')}</SelectItem>
-                                    <SelectItem value="1y">{t('patients.noVisit1y')}</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 border-t border-slate-200/80 pt-2">
-                            <Button
+                <div
+                    data-testid="patients-mobile-filters"
+                    className="-mx-5 flex max-w-[calc(100%+2.5rem)] gap-2 overflow-x-auto px-5 py-1 no-scrollbar lg:hidden"
+                    role="group"
+                    aria-label={t('patients.filterByCategoryAria')}
+                >
+                    {mobileFilters.map((filter) => {
+                        const active = activeMobileFilterId === filter.id;
+                        return (
+                            <button
+                                key={filter.id}
                                 type="button"
-                                variant="outline"
+                                aria-pressed={active}
                                 className={cn(
-                                    'h-8 rounded-lg bg-white text-xs',
-                                    showArchivedOnly && 'border-teal-200 bg-teal-50 text-teal-700'
+                                    'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300',
+                                    active
+                                        ? 'border-teal-500 bg-teal-500 text-white'
+                                        : 'border-[#D1D1D6] bg-white text-slate-600 hover:bg-teal-50'
                                 )}
-                                aria-pressed={showArchivedOnly}
-                                onClick={() => {
-                                    setShowArchivedOnly((value) => !value);
-                                    setInactiveFilter('none');
-                                    setCurrentPage(1);
-                                }}
+                                onClick={() => selectMobileFilter(filter.id)}
                             >
-                                {t('patients.archived')}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                className="h-8 rounded-lg text-xs text-slate-500"
-                                disabled={!hasActiveFilters}
-                                onClick={resetFilters}
-                            >
-                                <FilterX className="h-3.5 w-3.5" />
-                                {t('common.clear')}
-                            </Button>
-                        </div>
-                    </div>
-                ) : null}
+                                {'color' in filter && filter.color && !active ? (
+                                    <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: filter.color }} />
+                                ) : null}
+                                {filter.label}
+                            </button>
+                        );
+                    })}
+                </div>
                 <div className="hidden min-w-0 grid-cols-2 items-center gap-2 lg:flex lg:flex-wrap lg:justify-end lg:gap-2.5">
                     <Select
                         value={selectedCategoryId}
@@ -853,7 +838,7 @@ export default function PatientsPage() {
     }
 
     return (
-        <div className="space-y-3 sm:space-y-5 lg:space-y-6">
+        <div className="lg:space-y-6">
             <div className="hidden lg:block">
                 <PageHeader
                     title={t('patients.title')}
@@ -926,9 +911,28 @@ export default function PatientsPage() {
 
             <Card
                 data-testid="patients-list-card"
-                className="min-w-0 max-w-full gap-0 overflow-visible rounded-2xl border border-white/80 bg-white py-0 shadow-sm shadow-slate-200/60 lg:max-w-none lg:gap-6 lg:border-slate-200 lg:py-6 lg:shadow-sm"
+                className="-mx-3 min-h-[calc(100dvh-6.5rem)] min-w-0 gap-0 overflow-visible rounded-none border-0 bg-white py-0 shadow-none sm:mx-0 lg:min-h-0 lg:max-w-none lg:gap-6 lg:rounded-2xl lg:border lg:border-slate-200 lg:py-6 lg:shadow-sm"
             >
-                <CardHeader className="min-w-0 max-w-full gap-2 p-2.5 sm:p-3 lg:gap-4 lg:px-6 lg:pb-4 lg:pt-6">
+                <CardHeader className="sticky top-[6.5rem] z-20 min-w-0 max-w-full gap-2 bg-[linear-gradient(180deg,#F0FAF8_0%,#FFFFFF_75%)] px-5 pb-2 pt-3 md:top-16 lg:static lg:gap-4 lg:bg-transparent lg:px-6 lg:pb-4 lg:pt-6">
+                    <div data-testid="patients-mobile-app-header" className="flex min-w-0 items-start justify-between gap-2 lg:hidden">
+                        <div className="min-w-0 flex-1">
+                            <h1 className="truncate text-[28px] font-bold leading-[34px] tracking-[0.01em] text-[#0F2E4C]">{t('patients.title')}</h1>
+                            <p className="text-[13px] leading-[18px] text-slate-500">{t('patients.totalCount', { count: totalPatients })}</p>
+                        </div>
+                        <div data-testid="patients-mobile-actions" className="flex shrink-0 items-center gap-1.5">
+                            {canManagePatients ? (
+                                <Button type="button" variant="ghost" className="h-9 gap-1.5 rounded-full bg-[#E6FAF7] px-2.5 text-xs font-bold text-teal-700 hover:bg-[#CCF5EF] min-[400px]:px-3" onClick={() => setIsManageCategoriesOpen(true)} aria-label={t('patients.categories')}>
+                                    <Tags className="h-[18px] w-[18px]" />
+                                    <span className="hidden min-[400px]:inline">{t('patients.categories')}</span>
+                                </Button>
+                            ) : null}
+                            {currentUser?.subscription?.can_export ? (
+                                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-teal-700 hover:bg-teal-50" aria-label={t('common.export')} disabled={patientRows.length === 0} onClick={handleExportPatients}>
+                                    <Download className="h-[18px] w-[18px]" />
+                                </Button>
+                            ) : null}
+                        </div>
+                    </div>
                     <CardTitle className="hidden text-sm lg:block lg:text-base">
                         {t('patients.totalCount', { count: totalPatients })}
                         {inactiveFilter === '6m' && ` (${t('patients.noVisit6m')})`}
@@ -936,70 +940,8 @@ export default function PatientsPage() {
                         {showArchivedOnly && ` (${t('patients.archived')})`}
                     </CardTitle>
                     {patientsFilterToolbar}
-                    <div data-testid="patients-mobile-actions" className="flex min-w-0 gap-2 lg:hidden">
-                        {canManagePatients ? (
-                            <Button
-                                type="button"
-                                className="h-10 min-w-0 flex-1 gap-1.5 rounded-xl px-3 text-sm font-semibold"
-                                onClick={() => setIsAddDialogOpen(true)}
-                            >
-                                <Plus className="h-4 w-4" />
-                                <span className="truncate">{t('patients.addPatient')}</span>
-                            </Button>
-                        ) : isSubscriptionReadOnly(currentUser) ? (
-                            <Button
-                                type="button"
-                                className="h-10 min-w-0 flex-1 gap-1.5 rounded-xl px-3 text-sm font-semibold"
-                                disabled
-                                onClick={denyManageAction}
-                            >
-                                <Plus className="h-4 w-4" />
-                                <span className="truncate">{t('patients.addPatient')}</span>
-                            </Button>
-                        ) : null}
-                        {canManagePatients ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                className="h-10 w-10 shrink-0 rounded-xl border-slate-200 text-slate-600 min-[430px]:w-auto min-[430px]:gap-1.5 min-[430px]:px-3"
-                                aria-label={t('patients.categories')}
-                                onClick={() => setIsManageCategoriesOpen(true)}
-                            >
-                                <Tags className="h-4 w-4" />
-                                <span className="hidden text-xs min-[430px]:inline">{t('patients.categories')}</span>
-                            </Button>
-                        ) : isSubscriptionReadOnly(currentUser) ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                className="h-10 w-10 shrink-0 rounded-xl border-slate-200 text-slate-600 min-[430px]:w-auto min-[430px]:gap-1.5 min-[430px]:px-3"
-                                aria-label={t('patients.categories')}
-                                disabled
-                                onClick={denyManageAction}
-                            >
-                                <Tags className="h-4 w-4" />
-                                <span className="hidden text-xs min-[430px]:inline">{t('patients.categories')}</span>
-                            </Button>
-                        ) : null}
-                        {currentUser?.subscription?.can_export ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                className="h-10 w-10 shrink-0 rounded-xl border-slate-200 text-slate-600 min-[430px]:w-auto min-[430px]:gap-1.5 min-[430px]:px-3"
-                                aria-label={t('common.export')}
-                                disabled={patientRows.length === 0}
-                                onClick={handleExportPatients}
-                            >
-                                <Download className="h-4 w-4" />
-                                <span className="hidden text-xs min-[430px]:inline">{t('common.export')}</span>
-                            </Button>
-                        ) : null}
-                    </div>
                 </CardHeader>
-                <CardContent className="min-w-0 max-w-full rounded-b-2xl border-t border-slate-100 bg-slate-50/70 p-2.5 sm:p-3 lg:rounded-none lg:border-t-0 lg:bg-white lg:px-5 lg:pb-5 lg:pt-0">
+                <CardContent className="min-w-0 max-w-full p-0 pb-24 lg:px-5 lg:pb-5 lg:pt-0">
                     {patientRows.length === 0 ? (
                         <EmptyState
                             icon={hasActiveFilters ? FilterX : Users}
@@ -1024,97 +966,114 @@ export default function PatientsPage() {
                         />
                     ) : (
                         <>
-                        <div data-testid="patients-mobile-list" className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:hidden">
-                            {patientRows.map((patient) => {
-                                const patientPhotoThumbnailUrl = patient.photoThumbnailUrl ?? '';
-                                const patientAge = getPatientAge(patient.dateOfBirth);
-                                const relativeVisit = formatRelativeVisit(patient.lastVisitDate, locale);
+                        <div data-testid="patients-mobile-list" className="bg-white lg:hidden">
+                            {mobilePatientGroups.map((section) => (
+                                <section key={section.letter} aria-label={section.letter}>
+                                    <h2 className="border-b border-[#D1D1D6]/60 bg-[#F2F2F7] px-5 py-1 text-[13px] font-bold tracking-[0.02em] text-slate-500">
+                                        {section.letter}
+                                    </h2>
+                                    <ul role="list">
+                                        {section.rows.map((patient) => {
+                                            const patientPhotoThumbnailUrl = patient.photoThumbnailUrl ?? '';
+                                            const patientAge = getPatientAge(patient.dateOfBirth);
+                                            const relativeVisit = formatRelativeVisit(patient.lastVisitDate, locale);
+                                            const category = patient.categories[0];
 
-                                return (
-                                    <article
-                                        key={patient.id}
-                                        id={`patient-mobile-card-${patient.id}`}
-                                        data-testid={`patient-mobile-card-${patient.id}`}
-                                        className={cn(
-                                            'min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-1 shadow-[0_2px_10px_rgba(15,23,42,0.045)] transition-colors',
-                                            focusedPatientId === patient.id && 'border-teal-200 bg-teal-50/50 ring-1 ring-teal-100'
-                                        )}
-                                    >
-                                        <button
-                                            type="button"
-                                            className="flex min-h-[74px] w-full min-w-0 items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
-                                            aria-label={t('patients.aria.openDetailsFor', { patientName: patient.fullName })}
-                                            onClick={() => openPatientDetails(patient.id, patient.fullName, getPatientOpenSource())}
-                                        >
-                                            {patientPhotoThumbnailUrl ? (
-                                                <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200/70">
-                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img
-                                                        src={patientPhotoThumbnailUrl}
-                                                        alt=""
-                                                        crossOrigin={getProtectedMediaCrossOrigin(patientPhotoThumbnailUrl)}
-                                                        className="h-full w-full object-cover object-center"
-                                                        decoding="async"
-                                                        loading="lazy"
-                                                    />
-                                                </span>
-                                            ) : (
-                                                <Avatar className={cn('h-11 w-11 shrink-0 rounded-xl border-0', getMobileAvatarColor(patient.id))}>
-                                                    <AvatarFallback className="rounded-xl bg-transparent text-xs font-bold text-current">
-                                                        {getMobilePatientInitials(patient.fullName)}
-                                                    </AvatarFallback>
-                                                </Avatar>
-                                            )}
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-[15px] font-semibold leading-5 text-slate-950" title={patient.fullName}>
-                                                    {patient.fullName}
-                                                </span>
-                                                <span className="mt-0.5 block truncate text-xs leading-4 text-slate-500">
-                                                    {patient.phone || '-'}
-                                                    {patientAge !== null ? ` · ${t('patients.age', { count: patientAge })}` : ''}
-                                                </span>
-                                                <span
-                                                    data-testid={`patient-mobile-last-visit-${patient.id}`}
-                                                    className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] leading-4 text-slate-400"
+                                            return (
+                                                <li
+                                                    key={patient.id}
+                                                    id={`patient-mobile-card-${patient.id}`}
+                                                    data-testid={`patient-mobile-card-${patient.id}`}
+                                                    className={cn(
+                                                        'min-w-0 bg-white transition-colors',
+                                                        focusedPatientId === patient.id && 'bg-teal-50/60'
+                                                    )}
                                                 >
-                                                    <Clock3 aria-hidden="true" className="h-3 w-3 shrink-0" />
-                                                    <span className="truncate">
-                                                        {relativeVisit || t('patients.never')}
-                                                    </span>
-                                                </span>
-                                            </span>
-                                            <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300" />
-                                        </button>
-                                        {showArchivedOnly ? (
-                                            <div className="px-2 pb-2 pl-[4.25rem]">
-                                                {canManagePatients ? (
-                                                    <Button variant="outline" className="h-9 w-full rounded-xl text-xs" onClick={() => restoreMutation.mutate(patient.id)} disabled={restoreMutation.isPending}>
-                                                        {t('patients.restore')}
-                                                    </Button>
-                                                ) : isSubscriptionReadOnly(currentUser) ? (
-                                                    <Button variant="outline" className="h-9 w-full rounded-xl text-xs" disabled onClick={denyManageAction}>
-                                                        {t('patients.restore')}
-                                                    </Button>
-                                                ) : null}
-                                            </div>
-                                        ) : inactiveFilter !== 'none' ? (
-                                            <div className="px-2 pb-2 pl-[4.25rem]">
-                                                {canManageAppointments ? (
-                                                    <Button variant="outline" className="h-9 w-full rounded-xl text-xs" onClick={() => router.push(`/appointments?action=new&patientId=${encodeURIComponent(patient.id)}`)}>
-                                                        <CalendarPlus className="h-3.5 w-3.5" />
-                                                        {t('patients.schedule')}
-                                                    </Button>
-                                                ) : isSubscriptionReadOnly(currentUser) && canViewAppointments ? (
-                                                    <Button variant="outline" className="h-9 w-full rounded-xl text-xs" disabled>
-                                                        <CalendarPlus className="h-3.5 w-3.5" />
-                                                        {t('patients.schedule')}
-                                                    </Button>
-                                                ) : null}
-                                            </div>
-                                        ) : null}
-                                    </article>
-                                );
-                            })}
+                                                    <button
+                                                        type="button"
+                                                        className="flex min-h-[70px] w-full min-w-0 items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-[#F2F2F7]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-400"
+                                                        aria-label={t('patients.aria.openDetailsFor', { patientName: patient.fullName })}
+                                                        onClick={() => openPatientDetails(patient.id, patient.fullName, getPatientOpenSource())}
+                                                    >
+                                                        {patientPhotoThumbnailUrl ? (
+                                                            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-slate-100">
+                                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                                <img
+                                                                    src={patientPhotoThumbnailUrl}
+                                                                    alt=""
+                                                                    crossOrigin={getProtectedMediaCrossOrigin(patientPhotoThumbnailUrl)}
+                                                                    className="h-full w-full object-cover object-center"
+                                                                    decoding="async"
+                                                                    loading="lazy"
+                                                                />
+                                                            </span>
+                                                        ) : (
+                                                            <Avatar className="h-10 w-10 shrink-0 rounded-full border-0" style={getMobileAvatarColor(patient.fullName)}>
+                                                                <AvatarFallback className="rounded-full bg-transparent text-base font-bold text-current">
+                                                                    {getMobilePatientInitials(patient.fullName)}
+                                                                </AvatarFallback>
+                                                            </Avatar>
+                                                        )}
+                                                        <span className="min-w-0 flex-1 space-y-1">
+                                                            <span className="flex min-w-0 items-center gap-2">
+                                                                <span className="min-w-0 flex-1 truncate text-[17px] font-semibold leading-[22px] text-slate-950" title={patient.fullName}>
+                                                                    {patient.fullName}
+                                                                </span>
+                                                                {relativeVisit ? (
+                                                                    <span data-testid={`patient-mobile-last-visit-${patient.id}`} className="shrink-0 text-xs font-medium leading-4 text-slate-400">
+                                                                        {relativeVisit}
+                                                                    </span>
+                                                                ) : null}
+                                                            </span>
+                                                            <span className="flex min-w-0 items-center gap-2">
+                                                                <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-slate-500">
+                                                                    {patient.phone || '-'}
+                                                                    {patientAge !== null ? ` · ${t('patients.age', { count: patientAge })}` : ''}
+                                                                </span>
+                                                                {category ? (
+                                                                    <span className="inline-flex max-w-[120px] shrink-0 items-center gap-1 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: `${category.color}1A`, color: category.color }}>
+                                                                        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
+                                                                        <span className="truncate">{category.name}</span>
+                                                                    </span>
+                                                                ) : null}
+                                                            </span>
+                                                        </span>
+                                                        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300" />
+                                                    </button>
+                                                    {showArchivedOnly ? (
+                                                        <div className="pb-2 pl-[4.5rem] pr-5">
+                                                            {canManagePatients ? (
+                                                                <Button variant="outline" className="h-9 w-full rounded-xl text-xs" onClick={() => restoreMutation.mutate(patient.id)} disabled={restoreMutation.isPending}>
+                                                                    {t('patients.restore')}
+                                                                </Button>
+                                                            ) : isSubscriptionReadOnly(currentUser) ? (
+                                                                <Button variant="outline" className="h-9 w-full rounded-xl text-xs" disabled onClick={denyManageAction}>
+                                                                    {t('patients.restore')}
+                                                                </Button>
+                                                            ) : null}
+                                                        </div>
+                                                    ) : inactiveFilter !== 'none' ? (
+                                                        <div className="pb-2 pl-[4.5rem] pr-5">
+                                                            {canManageAppointments ? (
+                                                                <Button variant="outline" className="h-9 w-full rounded-xl text-xs" onClick={() => router.push(`/appointments?action=new&patientId=${encodeURIComponent(patient.id)}`)}>
+                                                                    <CalendarPlus className="h-3.5 w-3.5" />
+                                                                    {t('patients.schedule')}
+                                                                </Button>
+                                                            ) : isSubscriptionReadOnly(currentUser) && canViewAppointments ? (
+                                                                <Button variant="outline" className="h-9 w-full rounded-xl text-xs" disabled>
+                                                                    <CalendarPlus className="h-3.5 w-3.5" />
+                                                                    {t('patients.schedule')}
+                                                                </Button>
+                                                            ) : null}
+                                                        </div>
+                                                    ) : null}
+                                                    <div aria-hidden="true" className="ml-[4.5rem] border-b border-slate-200/70" />
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
+                            ))}
                         </div>
                         <DataTableShell data-testid="patients-desktop-table" className="hidden lg:block">
                             <Table className={getDataTableClassName('standard')}>
@@ -1375,6 +1334,17 @@ export default function PatientsPage() {
                     )}
                 </CardContent>
             </Card>
+            {canManagePatients ? (
+                <Button
+                    type="button"
+                    data-testid="patients-mobile-add-button"
+                    className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 h-14 w-14 rounded-full bg-teal-500 p-0 text-white shadow-lg shadow-teal-500/30 hover:bg-teal-600 lg:hidden"
+                    aria-label={t('patients.addPatient')}
+                    onClick={() => setIsAddDialogOpen(true)}
+                >
+                    <Plus className="h-7 w-7" />
+                </Button>
+            ) : null}
 
             {isDialogOpen ? (
                 <AddPatientDialog
