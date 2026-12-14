@@ -120,7 +120,7 @@ test.describe('Responsive smoke coverage', () => {
             await expect(page.getByTestId('patients-mobile-list')).toBeVisible();
             await expect(page.getByTestId('patients-desktop-table')).toBeHidden();
             await expect(page.locator('[data-testid^="patient-mobile-card-"]').first()).toBeVisible();
-            await expect(page.locator('[data-testid^="patient-mobile-card-"]').first().locator('button').first()).toHaveClass('min-h-[70px]');
+            await expect(page.locator('[data-testid^="patient-mobile-card-"]').first().locator('button').first()).toHaveClass(/min-h-\[70px\]/);
             await expect(page.getByTestId('patients-mobile-add-button')).toBeVisible();
             await expectNoPageHorizontalOverflow(page);
         }
