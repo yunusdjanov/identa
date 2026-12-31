@@ -303,6 +303,76 @@ class AuthSessionTest extends TestCase
             ->assertJsonPath('data.email', 'mobile-dentist@example.com');
     }
 
+    public function test_two_browsers_and_two_phones_can_stay_signed_in_independently(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'concurrent@example.com',
+            'password' => 'password123',
+        ]);
+        $credentials = ['email' => $user->email, 'password' => 'password123'];
+        $cookieName = config('session.cookie');
+
+        // Simulate separate cookie jars. Clear the in-memory guard and store
+        // between requests so one client's cached identity can't mask a 401.
+        $send = function (string $method, string $route, array $data = [], array $cookies = [], ?string $token = null) {
+            Auth::forgetGuards();
+            Auth::shouldUse('web');
+            $this->flushSession();
+            $server = ['HTTP_ACCEPT' => 'application/json'];
+            if ($token !== null) {
+                $server['HTTP_AUTHORIZATION'] = 'Bearer '.$token;
+            }
+
+            return $this->call($method, '/api/v1/auth/'.$route, $data, $cookies, [], $server);
+        };
+        $loginBrowser = function () use ($send, $credentials, $cookieName): array {
+            $login = $send('POST', 'login', $credentials + ['remember' => true])->assertOk();
+            $cookie = $login->getCookie($cookieName, false);
+            $this->assertNotNull($cookie);
+
+            return [$cookieName => $cookie->getValue()];
+        };
+
+        $browserA = $loginBrowser();
+        $rememberToken = $user->fresh()->getRememberToken();
+        $this->assertNotEmpty($rememberToken);
+        $mobile = $credentials + ['device_name' => 'Identa Mobile'];
+        $phoneA = $send('POST', 'login', $mobile)->assertOk()->json('data.tokens');
+        $browserB = $loginBrowser();
+        $phoneB = $send('POST', 'login', $mobile)->assertOk()->json('data.tokens');
+
+        $send('GET', 'me', cookies: $browserA)->assertOk();
+        $send('GET', 'me', cookies: $browserB)->assertOk();
+        $send('GET', 'me', token: $phoneA['access_token'])->assertOk();
+        $send('GET', 'me', token: $phoneB['access_token'])->assertOk();
+
+        $send('POST', 'logout', cookies: $browserB)->assertNoContent();
+        $send('GET', 'me', cookies: $browserB)->assertUnauthorized();
+        $this->assertSame($rememberToken, $user->fresh()->getRememberToken());
+        $send('POST', 'logout', token: $phoneB['access_token'])->assertNoContent();
+        $send('POST', 'refresh', ['refresh_token' => $phoneB['refresh_token']])->assertUnauthorized();
+        $send('POST', 'refresh', ['refresh_token' => $phoneA['refresh_token']])->assertOk();
+        $send('GET', 'me', cookies: $browserA)->assertOk();
+    }
+
+    public function test_rejected_portal_login_does_not_revoke_another_browsers_remember_token(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'wrong-portal@example.com',
+            'password' => 'password123',
+        ]);
+        $credentials = ['email' => $user->email, 'password' => 'password123'];
+        $this->postJson('/api/v1/auth/login', $credentials + ['remember' => true])->assertOk();
+        $rememberToken = $user->fresh()->getRememberToken();
+        $this->assertNotEmpty($rememberToken);
+
+        Auth::forgetGuards();
+        $this->flushSession();
+        $this->postJson('/api/v1/auth/login', $credentials + ['portal' => 'admin'])
+            ->assertUnprocessable();
+        $this->assertSame($rememberToken, $user->fresh()->getRememberToken());
+    }
+
     public function test_mobile_logins_with_the_same_device_name_remain_independent(): void
     {
         User::factory()->create([

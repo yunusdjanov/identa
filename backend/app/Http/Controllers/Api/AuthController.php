@@ -13,7 +13,6 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -237,9 +236,7 @@ class AuthController extends Controller
             }
         }
 
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->auth->logoutCurrentSession($request);
 
         return response()->json([], 204);
     }
@@ -528,10 +525,9 @@ class AuthController extends Controller
         $tokenName = $tokenFamilyName
             ?? $this->mobileTokenFamilyName($normalizedDeviceName, $normalizedDeviceId);
 
-        if ($deleteExisting) {
-            // A stable installation id replaces only that installation's old
-            // token pair. Older clients omit it and receive a unique family,
-            // which prevents identical device labels from colliding.
+        // Clients without a stable installation ID get a fresh family on
+        // every login. Never revoke another login based on a device label.
+        if ($deleteExisting && $normalizedDeviceId !== '') {
             $this->deleteMobileTokenFamily($user, $tokenName);
         }
 
