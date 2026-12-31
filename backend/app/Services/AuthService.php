@@ -471,9 +471,11 @@ class AuthService
         };
     }
 
-    private function logoutCurrentSession(Request $request): void
+    public function logoutCurrentSession(Request $request): void
     {
-        Auth::guard('web')->logout();
+        // Ordinary logout and rejected portal logins must leave the shared
+        // remember token intact for browsers on the user's other devices.
+        Auth::guard('web')->logoutCurrentDevice();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
     }

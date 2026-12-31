@@ -60,6 +60,33 @@ async function waitForSuccessfulMutation(
 }
 
 test.describe('Critical Journeys', () => {
+    test('simultaneous logins keep both browsers signed in to the same dentist account', async ({ browser, page, baseURL }) => {
+        // Each device has its own session cookies and browser storage.
+        const otherDevice = await browser.newContext({ baseURL });
+        try {
+            const other = await otherDevice.newPage();
+            await Promise.all([loginDentist(page), loginDentist(other)]);
+
+            const reloadProfile = async (device: typeof page) => {
+                const profile = device.waitForResponse((response) =>
+                    response.url().includes('/api/v1/auth/me') && response.request().method() === 'GET'
+                );
+                await device.reload();
+                expect((await profile).status()).toBe(200);
+                await expect(device.getByRole('button', { name: 'My Account' })).toBeVisible();
+            };
+
+            // Force a server round trip after both logins have completed.
+            await Promise.all([reloadProfile(page), reloadProfile(other)]);
+            await other.getByRole('button', { name: 'My Account' }).click();
+            await other.getByRole('menuitem', { name: 'Logout' }).click();
+            await expect(other).toHaveURL(/\/login(?:\?.*)?$/);
+            await reloadProfile(page);
+        } finally {
+            await otherDevice.close();
+        }
+    });
+
     test('dentist logout revokes the browser session before returning to login', async ({ page }) => {
         await loginDentist(page);
 
