@@ -25,7 +25,11 @@ class DentistAnalyticsQueryService
         Carbon $previousStart,
         Carbon $previousEnd,
     ): array {
-        $query = Treatment::query()->where('dentist_id', $dentistId);
+        // Validation guarantees that the comparison period precedes the current one.
+        $query = Treatment::query()
+            ->where('dentist_id', $dentistId)
+            ->where('treatment_date', '>=', $previousStart->toDateString())
+            ->where('treatment_date', '<', $this->endExclusive($currentEnd));
         $this->applyCurrency($query, $currency);
 
         $row = $query->selectRaw(

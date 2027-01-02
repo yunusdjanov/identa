@@ -46,6 +46,7 @@ class AnalyticsController extends Controller
             'current_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:current_from'],
             'previous_from' => ['required', 'date_format:Y-m-d'],
             'previous_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:previous_from'],
+            'view' => ['sometimes', 'string', Rule::in(['full', 'finance'])],
             'currency' => ['sometimes', 'string', Rule::in(Treatment::SUPPORTED_CURRENCIES)],
         ]);
         $this->assertBoundedNonOverlappingRanges($validated);

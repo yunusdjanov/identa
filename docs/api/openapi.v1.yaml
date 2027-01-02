@@ -1719,6 +1719,13 @@ paths:
       security:
         - cookieAuth: []
       parameters:
+        - name: view
+          in: query
+          description: Use finance to return only permissions, currency, revenue and debt without calculating charts or visit counts.
+          schema:
+            type: string
+            enum: [full, finance]
+            default: full
         - name: range
           in: query
           required: true
@@ -3536,6 +3543,34 @@ components:
         debt:
           type: number
       required: [name, phone, debt]
+    AnalyticsPermissions:
+      type: object
+      properties:
+        payments:
+          type: boolean
+        patients:
+          type: boolean
+        appointments:
+          type: boolean
+      required: [payments, patients, appointments]
+    AnalyticsFinanceSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        currency:
+          type: string
+          enum: [UZS, USD]
+        permissions:
+          $ref: "#/components/schemas/AnalyticsPermissions"
+        kpis:
+          type: object
+          properties:
+            revenue:
+              $ref: "#/components/schemas/AnalyticsKpiPair"
+            debt:
+              $ref: "#/components/schemas/AnalyticsKpiOptionalPrevious"
+          required: [revenue, debt]
+      required: [currency, permissions, kpis]
     AnalyticsSummary:
       type: object
       properties:
@@ -3543,15 +3578,7 @@ components:
           type: string
           enum: [UZS, USD]
         permissions:
-          type: object
-          properties:
-            payments:
-              type: boolean
-            patients:
-              type: boolean
-            appointments:
-              type: boolean
-          required: [payments, patients, appointments]
+          $ref: "#/components/schemas/AnalyticsPermissions"
         kpis:
           type: object
           properties:
@@ -4462,7 +4489,9 @@ components:
       type: object
       properties:
         data:
-          $ref: "#/components/schemas/AnalyticsSummary"
+          oneOf:
+            - $ref: "#/components/schemas/AnalyticsSummary"
+            - $ref: "#/components/schemas/AnalyticsFinanceSummary"
       required: [data]
     AdminAnalyticsSummaryResponse:
       type: object
