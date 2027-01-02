@@ -32,10 +32,20 @@ jobs:
           composer audit --locked || true
       - name: Resolve npm updates within supported ranges
         run: |
-          npm update @sentry/nextjs axios next vitest @vitest/coverage-v8 vite cross-spawn es-toolkit fast-uri follow-redirects glob js-yaml minimatch parse5 semver terser typescript-eslint undici zod --package-lock-only --no-fund --no-audit --ignore-scripts
+          npm --version
+          mkdir -p /tmp/identa-dependency-plan
+          cp package.json /tmp/identa-dependency-plan/
+          (
+            cd /tmp/identa-dependency-plan
+            npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+            npm ci --dry-run --ignore-scripts --no-fund --no-audit
+          )
+          cp /tmp/identa-dependency-plan/package-lock.json .
+
           npm audit --json > /tmp/npm-report.json || true
           node -e 'const r = require("/tmp/npm-report.json"); console.log(r.metadata?.vulnerabilities, Object.keys(r.vulnerabilities || {}))'
       - name: Report changed public dependency records
+        if: always()
         run: |
           node <<'NODE'
           const fs = require('node:fs')
@@ -50,6 +60,7 @@ jobs:
               const next = toMap(after[group])
               for (const name of new Set([...Object.keys(old), ...Object.keys(next)])) {
                 if (JSON.stringify(old[name]) === JSON.stringify(next[name])) continue
+                if (path.includes('composer') && next[name]?.version && old[name]?.version === next[name].version && old[name]?.dist?.reference === next[name].dist?.reference) continue
                 const row = JSON.stringify([path, group, name, next[name] ?? null])
                 if (/https?:\/\/[^/" ]+@/.test(row)) throw Error('Check registry URL')
                 console.log('LOCK_CHANGE ' + row)
