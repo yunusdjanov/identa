@@ -57,6 +57,7 @@ class AnalyticsSummaryApiTest extends TestCase
         $patient = Patient::factory()->create(['dentist_id' => $dentist->id]);
         $assistant = User::factory()->assistant($dentist)->create([
             'assistant_permissions' => [User::PERMISSION_APPOINTMENTS_VIEW],
+            'must_change_password' => false,
         ]);
         foreach ([
             ['2025-10-01', 'UZS', 200, 100],
@@ -85,6 +86,10 @@ class AnalyticsSummaryApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.kpis.revenue.current', 200)
             ->assertJsonPath('data.kpis.debt.current', 400);
+
+        // Rebuild the Sanctum request guard when simulating a second device.
+        // Keep the tenant's analytics cache warm to check permission isolation.
+        $this->app['auth']->forgetGuards();
         $this->actingAs($assistant, 'web')->getJson($url)
             ->assertOk()
             ->assertJsonPath('data.permissions.payments', false)
