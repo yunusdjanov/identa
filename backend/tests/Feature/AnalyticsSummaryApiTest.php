@@ -7,11 +7,90 @@ use App\Models\Patient;
 use App\Models\Treatment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AnalyticsSummaryApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_finance_view_skips_unrelated_queries_and_keeps_the_full_view_cache_separate(): void
+    {
+        $dentist = User::factory()->create();
+        $query = http_build_query([
+            'range' => '90d',
+            'current_from' => '2026-01-01',
+            'current_to' => '2026-01-31',
+            'previous_from' => '2025-12-01',
+            'previous_to' => '2025-12-31',
+            'currency' => 'UZS',
+        ]);
+        $url = "/api/v1/analytics/summary?{$query}";
+
+        DB::enableQueryLog();
+        $this->actingAs($dentist, 'web')->getJson($url.'&view=finance')
+            ->assertOk()
+            ->assertJsonPath('data.permissions.payments', true)
+            ->assertJsonPath('data.kpis.revenue.current', 0)
+            ->assertJsonPath('data.kpis.debt.current', 0)
+            ->assertJsonMissingPath('data.buckets')
+            ->assertJsonMissingPath('data.top_debtors')
+            ->assertJsonMissingPath('data.appointment_status')
+            ->assertJsonMissingPath('data.kpis.visits')
+            ->assertJsonMissingPath('data.kpis.patients');
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $analyticsQueries = array_filter($queries, static fn (array $entry): bool =>
+            preg_match('/\\bfrom\\s+["`]?(?:treatments|appointments|patients)\\b/i', $entry['query']) === 1
+        );
+        $this->assertCount(2, $analyticsQueries);
+
+        $this->getJson($url)->assertOk()
+            ->assertJsonStructure(['data' => ['kpis' => ['visits', 'patients'], 'buckets', 'top_debtors']]);
+        $this->getJson($url.'&view=unknown')->assertUnprocessable()->assertJsonValidationErrors('view');
+    }
+
+    public function test_finance_cards_match_monthly_revenue_and_all_time_debt_and_respect_permissions(): void
+    {
+        $dentist = User::factory()->create();
+        $patient = Patient::factory()->create(['dentist_id' => $dentist->id]);
+        $assistant = User::factory()->assistant($dentist)->create([
+            'assistant_permissions' => [User::PERMISSION_APPOINTMENTS_VIEW],
+        ]);
+        foreach ([
+            ['2025-10-01', 'UZS', 200, 100],
+            ['2026-01-31', 'UZS', 500, 200],
+            ['2026-01-31', 'USD', 100, 30],
+        ] as [$date, $currency, $debt, $paid]) {
+            Treatment::factory()->create([
+                'dentist_id' => $dentist->id,
+                'patient_id' => $patient->id,
+                'treatment_date' => $date,
+                'currency' => $currency,
+                'debt_amount' => $debt,
+                'paid_amount' => $paid,
+            ]);
+        }
+
+        $url = '/api/v1/analytics/summary?'.http_build_query([
+            'view' => 'finance',
+            'range' => '90d',
+            'current_from' => '2026-01-01',
+            'current_to' => '2026-01-31',
+            'previous_from' => '2025-12-01',
+            'previous_to' => '2025-12-31',
+        ]);
+        $this->actingAs($dentist, 'web')->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.kpis.revenue.current', 200)
+            ->assertJsonPath('data.kpis.debt.current', 400);
+        $this->actingAs($assistant, 'web')->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.permissions.payments', false)
+            ->assertJsonPath('data.kpis.revenue.current', 0)
+            ->assertJsonPath('data.kpis.debt.current', 0);
+    }
 
     public function test_dentist_summary_aggregates_metrics_without_double_counting_visits(): void
     {

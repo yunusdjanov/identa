@@ -20,7 +20,7 @@ class AnalyticsSummaryService
      * queries. This replaces the previous browser-side "fetch every page then
      * aggregate" path without changing the UI's metric semantics.
      *
-     * @param array{range: string, current_from: string, current_to: string, previous_from: string, previous_to: string, currency?: string} $filters
+     * @param array{range: string, current_from: string, current_to: string, previous_from: string, previous_to: string, currency?: string, view?: string} $filters
      * @return array<string, mixed>
      */
     public function summary(User $user, array $filters): array
@@ -44,7 +44,7 @@ class AnalyticsSummaryService
     }
 
     /**
-     * @param array{range: string, current_from: string, current_to: string, previous_from: string, previous_to: string, currency?: string} $filters
+     * @param array{range: string, current_from: string, current_to: string, previous_from: string, previous_to: string, currency?: string, view?: string} $filters
      * @return array<string, mixed>
      */
     private function buildSummary(User $user, array $filters): array
@@ -63,9 +63,7 @@ class AnalyticsSummaryService
         $canViewPatients = $user->hasPermission(User::PERMISSION_PATIENTS_VIEW);
         $canViewAppointments = $user->hasPermission(User::PERMISSION_APPOINTMENTS_VIEW);
 
-        $buckets = $this->buckets($range, $currentStart, $currentEnd);
-
-        return [
+        $summary = [
             'currency' => $currency,
             'permissions' => [
                 'payments' => $canViewPayments,
@@ -80,6 +78,21 @@ class AnalyticsSummaryService
                     'current' => $canViewPayments ? $this->queries->outstandingDebtTotal($dentistId, $currency) : 0.0,
                     'previous' => null,
                 ],
+            ],
+        ];
+
+        // The mobile home cards need no visit counts, chart rows or patient names.
+        // The view is part of the validated filters in the cache key above.
+        if (($filters['view'] ?? 'full') === 'finance') {
+            return $summary;
+        }
+
+        $buckets = $this->buckets($range, $currentStart, $currentEnd);
+
+        return [
+            ...$summary,
+            'kpis' => [
+                ...$summary['kpis'],
                 'patients' => $canViewPatients
                     ? $this->queries->patientKpi($dentistId, $currentStart, $currentEnd, $previousStart, $previousEnd)
                     : ['current' => 0, 'previous' => 0],
