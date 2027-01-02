@@ -34,27 +34,12 @@ jobs:
         run: |
           set -o pipefail
           npm --version
-          mkdir -p /tmp/identa-dependency-plan
-          cp package.json package-lock.json /tmp/identa-dependency-plan/
-          (
-            cd /tmp/identa-dependency-plan
-            npx --yes --ignore-scripts --package=npm@11 npm --version
-            if ! npx --yes --ignore-scripts --package=npm@11 npm audit fix --package-lock-only --ignore-scripts --no-fund; then
-              grep -h 'verbose stack' ~/.npm/_logs/*debug*.log | tail -15 || true
-              npx --yes --ignore-scripts --package=npm@11 npm update @sentry/nextjs axios next vitest @vitest/coverage-v8 vite cross-spawn es-toolkit fast-uri follow-redirects glob js-yaml minimatch parse5 semver terser typescript-eslint undici zod --package-lock-only --no-fund --no-audit --ignore-scripts || true
-            fi
-            if cmp -s package-lock.json "$GITHUB_WORKSPACE/package-lock.json"; then
-              mkdir retry
-              cp package.json retry/
-              cd retry
-              npx --yes --ignore-scripts --package=npm@10.9.3 npm install --package-lock-only --ignore-scripts --no-audit --no-fund || npx --yes --ignore-scripts --package=npm@11 npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-              cp package-lock.json ../
-            fi
-          )
-          cp /tmp/identa-dependency-plan/package-lock.json .
-          npm ci --dry-run --ignore-scripts --no-audit --no-fund > /dev/null || true
+          npm view vitest@4 version --json | tail -5
+          npm view glob@15 version --json | tail -5
+          npx --yes --ignore-scripts --package=npm@11 npm install --package-lock-only --no-audit --ignore-scripts --no-fund
+          npm ci --dry-run --ignore-scripts --no-audit --no-fund > /dev/null
           npm audit --json > /tmp/npm-report.json || true
-          node -e 'const r = require("/tmp/npm-report.json"); console.log(r.metadata?.vulnerabilities, Object.keys(r.vulnerabilities || {}))'
+          node -e 'const r = require("/tmp/npm-report.json"); console.log(r.metadata?.vulnerabilities, Object.entries(r.vulnerabilities || {}).map(([n,v])=>[n,v.range]))'
       - name: Report changed public dependency records
         if: always()
         run: |
