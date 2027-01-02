@@ -411,7 +411,10 @@ describe('PatientsPage', () => {
         expect(within(toolbar).getByRole('combobox', { name: 'Filter patients by visit gap' })).toBeInTheDocument();
     });
 
-    it('groups mobile rows by letter and filters with category chips', async () => {
+    it('groups mobile rows by letter and filters with category chips', async ({ onTestFinished }) => {
+        // Anchor both the age and relative visit label without pausing user events.
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 15, 12) });
+        onTestFinished(() => { vi.useRealTimers(); });
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
         vi.mocked(listPatientCategories).mockResolvedValue([
